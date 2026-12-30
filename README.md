@@ -8,6 +8,18 @@ Motocross physics in the browser. The bike and the rider are separate masses: on
 
 Choose **Ridge Valley MX** (1777 m outdoor), **Pippo Poppi Circuit** (1056 m original) or **Training area**. Both circuits save separate personal bests and sector times.
 
+## V3 · Dynamic terrain
+
+Choose **Settings → Terrain** from the main menu or while paused. The default is **Optimal / Realistic**, with a fresh surface. Try **Damp / High** with **Pre-rutted start** for an immediate look at the grooves. Choose **Optimal / Off** on a fresh track for the original surface physics.
+
+- **Moisture** changes grip, rolling drag, soil softness, colour, dust and clods. Sand firms up when damp. Wet grass becomes slippery.
+- **Evolution** controls how quickly grooves develop. Off freezes the existing shape. Low, Realistic and High scale wear by 0.45, 1 and 2.35.
+- **Pre-rutted start** lays down two initial lines. Toggling it rebuilds the active surface and returns the bike to the start. Other venues apply the selected preset when opened.
+- **Reset terrain** restores the selected starting surface on the active track. Disable pre-rutting for a clean grade. Ordinary bike resets and restarts keep the ruts.
+- **Peak wear** reports the deepest grid displacement reached this session. Conditions are saved locally. Each track keeps its own wear in memory until the page reloads. Best laps remain per circuit across conditions.
+
+Publish the extracted contents at the root of your GitHub Pages branch. No build step. Run `npm test` with Node to include the surface and mesh checks.
+
 ### Touch (hold the phone sideways)
 
 | Control | Action |

@@ -110,7 +110,7 @@ export class Motorcycle {
     this.compF = this.fork; this.compR = GEO.L * (Math.sin(this.theta) - GEO.sinExt);
     const nf = this.front.N, nr = this.rear.N, nt = nf + nr;
     if (nt > 1) {
-      this.groundMu = (SURFACES[this.front.surf].mu * nf + SURFACES[this.rear.surf].mu * nr) / nt;
+      this.groundMu = ((this.terrain.materials || SURFACES)[this.front.surf].mu * nf + (this.terrain.materials || SURFACES)[this.rear.surf].mu * nr) / nt;
       const nx = this.front.n[0] * nf + this.rear.n[0] * nr, nz = this.front.n[2] * nf + this.rear.n[2] * nr;
       const ny = this.front.n[1] * nf + this.rear.n[1] * nr;
       const bank = Math.atan2(-nx * fz + nz * fx, ny);  // > 0: ground tilted so its normal leans right
@@ -136,8 +136,8 @@ export class Motorcycle {
       thr *= 1 - A.wheelie * smooth(from, from + 0.34, danger);
     }
     if (A.traction > 0 && this.rear.contact) {    // slip normalised by the tyre's peak, forward or sideways
-      const kn = Math.max(this.rear.kappa, 0) / SURFACES[this.rear.surf].kp * Math.min(1, Math.abs(this.rear.vx) / 4);
-      const an = Math.abs(this.rear.alpha) / SURFACES[this.rear.surf].ap;
+      const kn = Math.max(this.rear.kappa, 0) / (this.terrain.materials || SURFACES)[this.rear.surf].kp * Math.min(1, Math.abs(this.rear.vx) / 4);
+      const an = Math.abs(this.rear.alpha) / (this.terrain.materials || SURFACES)[this.rear.surf].ap;
       thr *= 1 - A.traction * smooth(1.2, 3, Math.hypot(kn, an));
     }
     this.throttleOut = thr;
@@ -359,7 +359,7 @@ export class Motorcycle {
     let Nf = C.kRadial * pen * (1 + 6 * Math.max(0, pen - 0.02) / 0.03) - C.cRadial * vn * Math.min(1, pen / 0.004) * (damping.enabled ? 1 : 0);
     if (Nf < 0) Nf = 0;
     W.camber = -Math.asin(clamp(dot(W.axleR, n), -1, 1));
-    const S = SURFACES[W.surf];
+    const S = (this.terrain.materials || SURFACES)[W.surf];
     if (O_friction.on) tireForce(W, Nf, vx, vsx, vy, W.camber, S, dt); else { W.Fx = W.Fy = 0; }
     if (!W.contact) this.landing = Math.max(this.landing, -vn);
     W.contact = true; W.N = Nf; W.vx = vx; W.slipV = Math.hypot(vsx, vy);

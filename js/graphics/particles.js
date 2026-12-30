@@ -1,6 +1,7 @@
 import { THREE } from './geo.js';
 import { SURFACES } from '../config.js';
 
+const MUD = [0.39,0.255,0.16];
 const COL = [[0.62, 0.44, 0.31], [0.70, 0.52, 0.38], [0.50, 0.52, 0.33], [0.86, 0.75, 0.56]];
 
 /** One pooled point cloud for dust and clods, plus a ring buffer of tyre marks. No allocation while riding. */
@@ -30,13 +31,13 @@ export class Particles {
     const r = Math.random; this.acc += dt;
     for (const [w, idx] of [[bike.rear, 1], [bike.front, 0]]) {
       if (!w.contact) { this.last[idx] = null; continue; }
-      const S = SURFACES[w.surf], c = COL[w.surf], slip = w.slipV, p = w.point, load = Math.min(1.5, w.N / 900);
-      const rate = (idx ? 1 : 0.35) * S.dust * load * (Math.min(1, bike.speed / 14) * 14 + Math.min(1, slip / 5) * 46);
+      const S = SURFACES[w.surf], c = this.wet>=3 ? MUD : COL[w.surf], slip = w.slipV, p = w.point, load = Math.min(1.5, w.N / 900);
+      const rate = (idx ? 1 : 0.35) * [1.32,1,.32,.045,0][this.wet??1] * S.dust * load * (Math.min(1, bike.speed / 14) * 14 + Math.min(1, slip / 5) * 46);
       let n = rate * dt; n = Math.floor(n) + (r() < n % 1 ? 1 : 0);
       for (let k = 0; k < n; k++) this.spawn(0, p[0] + (r() - 0.5) * 0.25, p[1] + 0.05, p[2] + (r() - 0.5) * 0.25, bike.vel[0] * 0.12 - w.t[0] * slip * 0.25 + (r() - 0.5), 0.5 + r() * 0.8, bike.vel[2] * 0.12 - w.t[2] * slip * 0.25 + (r() - 0.5), 0.7 + r() * 0.9, 0.35, 1.5, c, 1.15);
-      if (idx && w.kappa > 0.12 && slip > 1.5) {             // clods thrown by the knobs, speed of the tread
-        let m = Math.min(1, slip / 6) * 60 * load * dt; m = Math.floor(m) + (r() < m % 1 ? 1 : 0); const sp = Math.min(13, w.spin * 0.33) * 0.7;
-        for (let k = 0; k < m; k++) { const up = 0.25 + r() * 0.6; this.spawn(1, p[0], p[1] + 0.06, p[2], bike.vel[0] - w.t[0] * sp * (1.2 - up) + (r() - 0.5) * 1.5, bike.vel[1] * 0.3 + sp * up * 0.75, bike.vel[2] - w.t[2] * sp * (1.2 - up) + (r() - 0.5) * 1.5, 0.9, 0.035 + r() * 0.05, 0, c, 0.55); }
+      if (idx && w.kappa > (this.wet>=3 ? .025:.12) && slip > (this.wet>=3 ? .45:1.5)) {             // clods thrown by the knobs, speed of the tread
+        let m = Math.min(1, slip / 6) * (this.wet>=3?110:60) * load * dt; m = Math.floor(m) + (r() < m % 1 ? 1 : 0); const sp = Math.min(13, w.spin * 0.33) * 0.7;
+        for (let k = 0; k < m; k++) { const up = 0.25 + r() * 0.6; this.spawn(1, p[0], p[1] + 0.06, p[2], bike.vel[0] - w.t[0] * sp * (1.2 - up) + (r() - 0.5) * 1.5, bike.vel[1] * 0.3 + sp * up * 0.75, bike.vel[2] - w.t[2] * sp * (1.2 - up) + (r() - 0.5) * 1.5, 0.9, (this.wet>=3 ? .065:.035) + r() * 0.05, 0, c, 0.55); }
       }
       this.mark(idx, w, bike);
     }
@@ -50,7 +51,7 @@ export class Particles {
     const X = w.sv[0], Z = w.sv[2]; v(L[0] - L[3] * h, L[2] - L[4] * h, 0); v(p[0] - X * h, p[2] - Z * h, 1); v(L[0] + L[3] * h, L[2] + L[4] * h, 2); v(L[0] + L[3] * h, L[2] + L[4] * h, 3); v(p[0] - X * h, p[2] - Z * h, 4); v(p[0] + X * h, p[2] + Z * h, 5);
     L[0] = p[0]; L[1] = p[1]; L[2] = p[2]; L[3] = X; L[4] = Z; this.mg.attributes.position.needsUpdate = true; this.mg.attributes.al.needsUpdate = true;
   }
-  burst(p, v, surf, n) { const c = COL[surf] || COL[0]; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = v * (0.2 + 0.35 * Math.random()); this.spawn(0, p[0], p[1] + 0.08, p[2], Math.cos(a) * s, 0.4 + Math.random() * v * 0.18, Math.sin(a) * s, 0.7 + Math.random() * 0.7, 0.5, 1.9, c, 1.15); } }
+  burst(p, v, surf, n) { const mud=this.wet>=3,c = mud?MUD:COL[surf] || COL[0]; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = v * (0.2 + 0.35 * Math.random()); this.spawn(mud?1:0, p[0], p[1] + 0.08, p[2], Math.cos(a) * s, 0.4 + Math.random() * v * 0.18, Math.sin(a) * s, 0.7 + Math.random() * 0.7, mud ? .085:.5, 1.9, c, 1.15); } }
   update(dt, terrain) {
     const { P, V, L, A, kind } = this;
     for (let i = 0; i < this.n; i++) {

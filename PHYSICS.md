@@ -96,3 +96,13 @@ A crash is declared when the rider hits the ground, the bike lies on its side or
 Automatic first-gear launch uses a reduced bite RPM and progressive engagement rate. The effect fades between 55 and 190 rolling wheel rpm. Manual clutch and shifts retain the original rate. The engine curve is unchanged.
 
 After 90 ms of flight close to the track, the rider prepares for touchdown with a small extension, reduced vertical and lateral stiffness and increased damping. This response holds through initial compression and fades back to the requested posture. In Beginner and Simulation with balance assistance, the rider also guides the bars toward the direction of travel by up to 0.104 rad. Steering input progressively overrides that guidance. No additional chassis torque or change to crash thresholds is used.
+
+## V3 · Deformable surface
+
+The fixed 120 Hz step stamps each loaded contact onto sparse 2 m tiles with 10 cm node spacing. Long contact paths are divided into samples at most 10 cm apart. The footprint has a depressed core and raised side shoulders. Local displacement scales with wheel load, material, moisture, distance, slip speed, slip ratio and angle. The remaining available depth decreases as the rut approaches its material limit. This approximates compaction and displacement. It does not solve a granular flow or conserve displaced volume exactly.
+
+The perturbation and its gradient are evaluated with a quadratic B-spline spanning tile boundaries. The original terrain gradient and perturbation gradient are summed before normalization. The modified height and normal feed wheel and body collisions. The selected material table feeds the tyre model, rolling resistance and grip assists. The Realistic preset is a gameplay calibration without measurements of actual soil.
+
+Rendering refines worn chunks close to the camera to 12.5–13.3 cm spacing. Vertex positions and normals sample the combined surface. The coarse mesh remains in the distance. The physics resolution is independent of graphics quality. Particle trails and the tyre-mark option are cosmetic.
+
+Run node tests/soil.js to check wear, moisture, boundaries, launches, two laps per track with the demo rider, saturation, reset and contact conditions. Run node tests/mesh.js to compare rendered vertex heights on two adjacent chunks against the physics surface after repeated passes.

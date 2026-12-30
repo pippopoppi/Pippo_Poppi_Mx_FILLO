@@ -64,6 +64,8 @@ export class PhysicsWorld {
     }
     if (this.ragdoll.active) this.ragdoll.step(this.terrain, dt);
     if (!this.finite()) { this.events.push({ type: 'nan' }); this.bad = true; return; }
+    const soil=this.terrain.soil;
+    if(soil?.rate && !b.crashed){ soil.wheel(b.front,dt); soil.wheel(b.rear,dt); }
     this.time += dt; this.steps++;
     this.maxAir = Math.max(this.maxAir, b.airTime);
     if (b.landing > 1.2 && b.grounded) this.events.push({ type: 'landing', v: b.landing, air });

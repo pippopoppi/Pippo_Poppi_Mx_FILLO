@@ -1,3 +1,4 @@
+import { soilView } from './soilMesh.js';
 import { THREE, Builder, rod, box, loft, at, canvasTexture } from './geo.js';
 import { noise } from '../track/trackGenerator.js';
 import { LIVERY as C } from './motorcycleModel.js';
@@ -55,6 +56,7 @@ export class Environment {
     this.setQuality(quality);
   }
   dispose() {
+    for(const c of this.chunks)if(c.fine)c.g.dispose();
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material !== this.terrainMat) { o.material.map?.dispose(); o.material.dispose(); } });
     this.group.clear(); this.chunks = []; this.flags = []; this.grassMesh = null;
   }
@@ -112,13 +114,14 @@ export class Environment {
       const uv = []; for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) uv.push(i / m * 6, j / m * 6); for (const [i, j] of ring) uv.push(i / m * 6, j / m * 6);
       return { m, w, ring, uv: new THREE.BufferAttribute(new Float32Array(uv), 2), lods: [1, 2, 4].map(idx) };
     })();
+    this.soilGrid=grid;
     for (let J = 0; J < nz; J++) for (let I = 0; I < nx; I++) {
       let near = 99; for (let j = 0; j <= CH; j += 4) for (let i = 0; i <= CH; i += 4) near = Math.min(near, T.edge[(J * CH + j) * T.nx + I * CH + i]);
       const step = near < 1.5 ? 1 : 4, q = grid(step), w = q.w, cnt = w * w + q.ring.length;
       const P = new Float32Array(cnt * 3), N = new Int8Array(cnt * 4), K = new Uint8Array(cnt * 4), ox = T.x0 + I * CH * c, oz = T.z0 + J * CH * c;
       const local = this.shade.filter((s) => s[0] > ox - 5 && s[0] < ox + 21 && s[1] > oz - 5 && s[1] < oz + 21);
       const put = (v, i, j, drop) => {
-        const x = ox + i * step * c, z = oz + j * step * c, h = T.normal(x, z, n3), k = (J * CH + j * step) * T.nx + I * CH + i * step;
+        const x = ox + i * step * c, z = oz + j * step * c, h = T._eval(x, z, n3), k = (J * CH + j * step) * T.nx + I * CH + i * step;
         P[v * 3] = x - ox; P[v * 3 + 1] = h - drop; P[v * 3 + 2] = z - oz; N[v * 4] = n3[0] * 127; N[v * 4 + 1] = n3[1] * 127; N[v * 4 + 2] = n3[2] * 127;
         this.colorAt(track, k, x, z, 1 - n3[1], col);
         let sh = 1; for (const s of local) { const d = Math.hypot(x - s[0], z - s[1]) / s[2]; if (d < 1) sh = Math.min(sh, 0.62 + 0.38 * smooth(0.55, 1, d)); }
@@ -129,7 +132,7 @@ export class Environment {
       q.ring.forEach(([i, j], k) => put(w * w + k, i, j, 0.35));
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 4, true)); g.setAttribute('uv', q.uv); g.setIndex(q.lods[0]); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.terrainMat); m.position.set(ox, 0, oz); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.group.add(m);
-      if (step === 1) this.chunks.push({ g, lods: q.lods, x: ox + 8, z: oz + 8, l: 0 });
+      if (step === 1) this.chunks.push({ g, mesh:m, key:J*1024+I, lods: q.lods, x: ox + CH*c/2, z: oz + CH*c/2, l: 0 });
     }
     this.ex = [T.x0, T.z0, T.x0 + nx * CH * c, T.z0 + nz * CH * c];
   }
@@ -255,6 +258,7 @@ export class Environment {
   update(cam, dt) {
     if (this.time) this.time.value += dt; this.dome.position.copy(cam); this.dome.position.y = 0;
     const [a, b] = this.lodD;
+    soilView(this,cam);
     for (const c of this.chunks) { const d = Math.hypot(c.x - cam.x, c.z - cam.z) - 11, l = d < a ? 0 : d < b ? 1 : 2; if (l !== c.l) { c.l = l; c.g.setIndex(c.lods[l]); } }
     if (this.q) for (const c of this.grassCells) c.im.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < this.grassD + 28;
   }

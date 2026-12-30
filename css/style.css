@@ -87,3 +87,8 @@ input[type=range] { width: 42%; height: 32px; accent-color: var(--pink); touch-a
 #btnOutdoor {display:flex;align-items:center;justify-content:space-between}
 #btnOutdoor small {font-size:10px;letter-spacing:1px;background:#72103e66;border-radius:4px;padding:4px 6px}
 @media(max-height:360px){#menu h1{font-size:48px}#menu .side{gap:5px}#menu .go{min-height:44px}}
+.soilSettings .seg button{padding:5px 10px}
+.soilSettings p{font-size:13px;color:#c7d4e5;line-height:1.4;margin:6px 0}
+.soilInfo{display:flex;justify-content:space-between;gap:6px;background:#081630;padding:10px 12px;border-radius:9px;color:#69eee0;font-size:14px}
+#grade{margin:4px 0;background:#af315d}
+@media(max-width:570px){.soilSettings .seg{flex:1 0 100%}.soilSettings .seg button{flex:1;padding:5px 1px;font-size:12px}.soilSettings .row{flex-wrap:wrap;gap:4px}.soilInfo{flex-wrap:wrap}}

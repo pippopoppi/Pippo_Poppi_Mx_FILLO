@@ -2,7 +2,7 @@ import { defaults, knobs, profiles, resolveSetup } from './setup.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'pippo-poppi-mx';
 export const DEFAULTS = {
-  ...defaults,
+  ...defaults, wet:1, evolution:2, preRutted:false,
   assist: 'simulation', balance: 1, wheelie: 1, quality: 1, shadows: true, marks: true, camera: 0, fov: 62, camHeight: 1, stabilise: 0.55,
   volume: 0.8, muted: false, stickSize: 37, steerSens: 1, bodySens: 1, deadZone: 0.06, steerExpo: 0.25, throttleExpo: 0.15, floating: false, leftHanded: false, stickReturn: true, layout: 'simple', opacity: 0.5, autoQuality: true, best: null, bestSplits: null, outdoor: null,
 };
@@ -13,6 +13,11 @@ export const fmt = (t) => (t === null || t === undefined ? '--:--.--' : `${Math.
 // key, label, type, options
 const FIELDS = {
   Riding: [['assist', 'Riding help', 'choice', [['beginner', 'Beginner'], ['simulation', 'Simulation'], ['expert', 'Expert']]], ['balance', 'Balance help strength', 'range', 0, 1.5, 0.05], ['wheelie', 'Wheelie help strength', 'range', 0, 1, 0.05]],
+  Terrain: [
+    ['wet','Moisture','choice',[[0,'Dry'],[1,'Optimal'],[2,'Damp'],[3,'Wet'],[4,'Muddy']]],
+    ['evolution','Evolution','choice',[[0,'Off'],[1,'Low'],[2,'Realistic'],[3,'High']]],
+    ['preRutted','Pre-rutted start','bool']
+  ],
   Suspension: [],
   Touch: [['layout', 'Layout', 'choice', [['simple', 'Two thumbs'], ['advanced', 'Four fingers']]], ['stickSize', 'Stick size (% of height)', 'range', 28, 48, 1], ['steerSens', 'Steering sensitivity', 'range', 0.5, 1.5, 0.05], ['bodySens', 'Body sensitivity', 'range', 0.5, 1.5, 0.05], ['deadZone', 'Dead zone', 'range', 0, 0.25, 0.01], ['steerExpo', 'Steering curve', 'range', 0, 1, 0.05], ['throttleExpo', 'Throttle curve', 'range', 0, 1, 0.05], ['opacity', 'Control opacity', 'range', 0.15, 1, 0.05], ['floating', 'Floating sticks', 'bool'], ['leftHanded', 'Swap sticks', 'bool'], ['stickReturn', 'Body returns to centre', 'bool']],
   View: [['camera', 'Camera', 'choice', [[0, 'Chase'], [1, 'Close'], [2, 'First person']]], ['fov', 'Field of view', 'range', 50, 85, 1], ['camHeight', 'Camera height', 'range', 0.6, 1.6, 0.05], ['stabilise', 'First-person horizon', 'range', 0, 1, 0.05], ['quality', 'Graphics', 'choice', [[0, 'Low'], [1, 'Medium'], [2, 'High']]], ['autoQuality', 'Adapt resolution', 'bool'], ['shadows', 'Shadows', 'bool'], ['marks', 'Tyre marks', 'bool']],
@@ -36,6 +41,16 @@ export class UI {
         else if (type === 'range') { const i = document.createElement('input'); Object.assign(i, { type: 'range', min: a, max: b, step: st, id: 'f_' + key }); const o = document.createElement('output'); i.oninput = () => { o.textContent = +(+i.value).toFixed(2); set(+i.value); }; this.sync.push(() => { i.value = this.s[key]; o.textContent = +(+this.s[key]).toFixed(2); }); row.append(i, o); }
         else { const i = document.createElement('input'); i.type = 'checkbox'; i.id = 'f_' + key; i.onchange = () => set(i.checked); this.sync.push(() => { i.checked = this.s[key]; }); row.append(i); }
         sec.append(row);
+      }
+      if(name==='Terrain'){
+        sec.className='soilSettings';
+        sec.insertAdjacentHTML('beforeend',`
+          <div class="soilInfo"><strong id="groundName"></strong><span id="groundDepth"></span></div>
+          <p id="groundHelp"></p>
+          <button type="button" id="grade">Reset terrain</button>
+          <p>Off freezes existing ruts. Changing the starting surface or resetting rebuilds the ground and returns you to the start. Best laps are kept.</p>`);
+        $('grade').onclick=()=>this.change('grade');
+        this.sync.push(()=>this.soilInfo());
       }
     });
     const eng = document.createElement('button'); eng.type = 'button'; eng.textContent = 'Engineering'; eng.onclick = () => this.tab(Object.keys(FIELDS).length); tabs.append(eng); root.append($('engineering')); this.refresh(); this.tab(0);
@@ -101,6 +116,19 @@ export class UI {
       controls.forEach(fn => fn(values));
     };
     this.sync.push(update);
+  }
+  soilInfo(track=this.soilTrack){
+    this.soilTrack=track;
+    const S=track?.terrain.soil;
+    $('groundName').textContent=track?.name||'';
+    $('groundDepth').textContent='Peak wear  '+((S?.deepest||0)*100).toFixed(1)+' cm';
+    $('groundHelp').textContent=[
+      'Hard surface, loose dust and shallow grooves.',
+      'Good hardpack grip and gradual wear. A balanced starting point.',
+      'Sand firms up. Loose dirt holds deeper lines.',
+      'Less grip on hardpack and grass. Brake earlier.',
+      'Deep ruts, heavy roost and high rolling resistance.'
+    ][this.s.wet];
   }
   tab(n) { $('fields').scrollTop = 0; [...$('tabs').children].forEach((t, i) => t.setAttribute('aria-selected', i === n)); [...$('fields').children].forEach((s, i) => { s.hidden = i !== n; }); }
   refresh() { this.sync.forEach((f) => f()); }

@@ -36,9 +36,14 @@ export class Terrain {
     }
     return q0 * r0 + q1 * r1 + q2 * r2;
   }
-  height(x, z) { return this._eval(x, z, null); }
+  height(x, z) { return this._eval(x, z, null) + (this.soil?.count ? this.soil.sample(x,z) : 0); }
   /** Writes the unit normal in n, returns the height. */
-  normal(x, z, n) { return this._eval(x, z, n); }
+  normal(x, z, n) { const h=this._eval(x,z,n), S=this.soil;
+    if(!S?.count)return h;
+    const d=S.sample(x,z,S.grad);
+    const a=n[0]/n[1]-S.grad[0], b=n[2]/n[1]-S.grad[1], r=1/Math.sqrt(1+a*a+b*b);
+    n[0]=a*r; n[1]=r; n[2]=b*r;
+    return h+d; }
   index(x, z) {
     const i = Math.min(this.nx - 1, Math.max(0, Math.round((x - this.x0) * this.inv)));
     const j = Math.min(this.nz - 1, Math.max(0, Math.round((z - this.z0) * this.inv)));

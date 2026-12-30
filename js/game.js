@@ -1,3 +1,4 @@
+import { Soil } from './track/soil.js';
 import { tune } from './setup.js';
 import { THREE } from './graphics/geo.js';
 import { ASSISTS, CRASH, PHYS } from './config.js';
@@ -45,7 +46,7 @@ export class Game {
     const on = (id, f) => $(id).addEventListener('click', f), I = this.input;
     on('btnOutdoor', () => this.start('outdoor')); on('btnRide', () => this.start('circuit')); on('btnTraining', () => this.start('training')); on('btnSettings', () => this.openSettings('menu')); on('btnResume', () => this.resume()); on('btnRestart', () => { this.toStart(); this.resume(); }); on('btnSettings2', () => this.openSettings('pause')); on('btnMenu', () => this.menu()); on('btnBack', () => this.closeSettings());
     on('btnMute', () => { this.settings.muted = !this.settings.muted; saveSettings(this.settings); this.apply('muted'); this.ui.refresh(); });
-    on('btnReset2', () => { const { best, bestSplits, outdoor } = this.settings; Object.assign(this.settings, loadDefaults(), { best, bestSplits, outdoor }); saveSettings(this.settings); this.ui.refresh(); this.ui.layout(); for (const k of ['setup', 'assist', 'quality', 'camera', 'volume', 'marks']) this.apply(k); });
+    on('btnReset2', () => { const { best, bestSplits, outdoor } = this.settings; Object.assign(this.settings, loadDefaults(), { best, bestSplits, outdoor }); saveSettings(this.settings); this.ui.refresh(); this.ui.layout(); for (const k of ['setup', 'assist', 'quality', 'camera', 'volume', 'marks', 'soilDefaults']) this.apply(k); });
     document.addEventListener('pointerdown', (e) => { if (this.state === 'play' && this.world.bike.crashed && this.world.t.crash > 0.6 && !e.target.closest('#top')) this.respawn(); });
     I.bind('stand', () => { if (this.state === 'play') this.world.bike.rider.standing = !this.world.bike.rider.standing; }); I.bind('reset', () => { if (this.state === 'play') this.respawn(); });
     I.bind('camera', () => { if (this.state !== 'play') return; this.rig.next(); this.settings.camera = this.rig.mode; saveSettings(this.settings); this.ui.refresh(); this.ui.delta(CAMERAS[this.rig.mode], null); });
@@ -59,6 +60,11 @@ export class Game {
 
   apply(k) {
     const s = this.settings, b = this.world?.bike;
+    if (['wet','evolution','preRutted','grade','soilDefaults'].includes(k)) {
+      this.ground(k==='grade');
+      if(k==='grade'||k==='preRutted'||k==='soilDefaults') this.toStart();
+      if(k==='grade') $('groundDepth').textContent='Surface restored';
+    }
     if (b && k === 'setup') tune(b, s);
     if (b && (k === 'assist' || k === 'balance' || k === 'wheelie')) { const A = ASSISTS[s.assist] || ASSISTS.simulation; Object.assign(b.assist, A, { balance: A.balance * s.balance, balanceFast: A.balanceFast * s.balance, wheelie: A.wheelie * s.wheelie }); $('assistTag').textContent = s.assist[0].toUpperCase() + s.assist.slice(1); }
     if (k === 'quality' || k === 'shadows') { this.env.setQuality(s.quality); this.particles.limit = [140, 280, 420][s.quality]; const on = s.shadows && s.quality > 0; this.renderer.shadowMap.enabled = on; this.env.sun.castShadow = on; const z = s.quality === 2 ? 2048 : 1024, sh = this.env.sun.shadow; if (sh.mapSize.x !== z) { sh.mapSize.set(z, z); sh.map?.dispose(); sh.map = null; } this.blob.visible = !on; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); this.res = 1; this.resize(); }
@@ -67,13 +73,25 @@ export class Game {
   resize() { const w = innerWidth, h = innerHeight, cap = [1.25, 2, 2.5][this.settings.quality]; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, cap) * this.res); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.particles.mat.uniforms.h.value = h * this.renderer.getPixelRatio(); }
 
   // ------------------------------------------------------------------ tracks and riding
+  ground(reset=false) {
+    const t=this.track,T=t.terrain,s=this.settings,S=T.soil ||= new Soil(T);
+    S.configure(s.wet,s.evolution);
+    if(reset||S.prepared!==s.preRutted){
+      S.reset(s.preRutted);
+      if(s.preRutted)S.seed(t);
+    }
+    this.particles.wet=S.wet;
+    $('soilTag').textContent=['Dry','Optimal','Damp','Wet','Muddy'][S.wet]+' · '+['Static','Low wear','Realistic wear','High wear'][s.evolution];
+    this.env.terrainMat.color.setScalar([1.13,1,.81,.62,.44][S.wet]);
+    this.ui.soilInfo(t);
+  }
   select(kind, force) {
     if (this.trackId === kind && !force) return;
     this.trackId = kind;
     this.track = this.tracks[kind] ||= kind === 'training' ? buildTraining(TRAINING) : buildCircuit(kind === 'outdoor' ? OUTDOOR : CIRCUIT);
     this.records = kind === 'outdoor' ? (this.settings.outdoor ||= { best:null, bestSplits:null }) : this.settings;
     this.lastLap = null;
-    this.world = new PhysicsWorld(this.track.terrain); this.world.onStep = (w, dt) => this.step(w, dt); this.apply('assist'); this.apply('setup'); this.env.load(this.track, this.settings.quality); this.pilot = null; this.toStart();
+    this.world = new PhysicsWorld(this.track.terrain); this.world.onStep = (w, dt) => this.step(w, dt); this.apply('assist'); this.apply('setup'); this.env.load(this.track, this.settings.quality); this.ground(); this.pilot = null; this.toStart();
   }
   toStart() { const t = this.track; if (t.kind === 'circuit') { const L = t.line, i = t.start; this.place(L.x[i], L.z[i], t.heading(i)); } else this.place(...t.start); this.resetLap(); this.lastS = 0; }
   place(x, z, h) { const st = this.world.bike.rider.standing; this.world.spawn(x, z, h); this.world.bike.rider.standing = st; this.rig.snap = true; this.particles.clear(); this.ui.message(''); this.safe = [x, z, h]; this.hist = []; this.histT = 0; this.offT = 0; }
@@ -127,7 +145,7 @@ export class Game {
   }
   tick(dt) {
     const w = this.world, b = w.bike, play = this.state === 'play', sdt = play ? dt * this.slow : 0;
-    if (play) { const o = this.input.update(dt); if (this.demo && this.track.kind === 'circuit') { this.pilot ||= new Autopilot(this.track, { pace: 0.8 }); this.pilot.drive(b, o); b.rider.standing = o.stand; } Object.assign(b.input, o); w.update(dt, this.slow); this.events(); this.particles.emit(b, sdt); }
+    if (play) { const o = this.input.update(dt); if (this.demo && this.track.kind === 'circuit') { this.pilot ||= new Autopilot(this.track, { pace: this.trackId === 'circuit' ? 0.65 : 0.8 }); this.pilot.drive(b, o); b.rider.standing = o.stand; } Object.assign(b.input, o); w.update(dt, this.slow); this.events(); this.particles.emit(b, sdt); }
     else if (this.state === 'menu') this.orbit(dt);
     this.draw(dt, sdt); this.audio.update(b, play); if (play) this.ui.hud(b, this); this.telemetry.update(w, dt, { fps: this.fps, calls: this.renderer.info.render.calls, tris: this.renderer.info.render.triangles });
   }
