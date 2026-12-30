@@ -82,3 +82,8 @@ input[type=range] { width: 42%; height: 32px; accent-color: var(--pink); touch-a
 .adjust input[type=range] { width: 100%; min-width: 0; }
 @media (max-width: 610px) { .setupGrid { grid-template-columns: 1fr; } }
 @media (max-height: 430px) { #tabs button { min-height: 34px; padding: 4px 9px; } .adjust { min-height: 32px; } }
+.actions {display:grid;grid-template-columns:1.2fr 1fr;gap:8px}
+.actions button {padding:8px 4px}
+#btnOutdoor {display:flex;align-items:center;justify-content:space-between}
+#btnOutdoor small {font-size:10px;letter-spacing:1px;background:#72103e66;border-radius:4px;padding:4px 6px}
+@media(max-height:360px){#menu h1{font-size:48px}#menu .side{gap:5px}#menu .go{min-height:44px}}

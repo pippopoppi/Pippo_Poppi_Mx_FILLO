@@ -7,13 +7,16 @@ export class Transmission {
   constructor() { this.reset(); }
   reset(gear = 1) {
     this.gear = gear; this.shiftT = 0; this.sinceShift = 1; this.engage = 0; this.lever = 0; this.pending = 0;
-    this.torque = 0; this.lock = 0; this.cutting = false; this.up = false;
+    this.launch = 0; this.torque = 0; this.lock = 0; this.cutting = false; this.up = false;
   }
   ratio(g = this.gear) { return G.primary * G.gears[g - 1] * G.final; }
 
   /** Shift logic, called once per outer step. groundRpmPerRatio = wheel rolling speed * RPM. */
   logic(engineRpm, wheelRpm, throttle, grounded, clutchLever, dt) {
     this.sinceShift += dt;
+    // Fade back to the standard clutch once rolling. Manual lever stays direct.
+    this.launch = this.gear === 1 && grounded && !clutchLever && this.sinceShift > 0.4
+      ? 1 - smooth(55, 190, wheelRpm) : 0;
     if (this.shiftT > 0) {
       this.shiftT -= dt;
       if (this.shiftT <= 0 && this.pending) { this.gear = this.pending; this.pending = 0; }
@@ -38,14 +41,17 @@ export class Transmission {
   updateClutch(w, throttle, lever, dt) {
     const rpm = w * RPM;
     // centrifugal-style take-up; with the throttle open the clutch slips at a higher rpm
-    const lo = E.idle + 350 + 1500 * throttle, hi = lo + 1500 + 1700 * throttle;
+    const lo = E.idle + 350 + 1500 * throttle - this.launch * (220 + 700 * throttle), hi = lo + 1500 + 1700 * throttle;
     let target = smooth(lo, hi, rpm);
     if (this.lock > 0.5 && rpm > E.idle + 500) target = 1;
     if (lever > 0) target = Math.min(target, 1 - lever);
     if (this.shiftT > 0) target = 0; else if (this.cutting) target = Math.min(target, 0.35);
-    const up = lever === 0 && this.lever > 0.02 ? G.clutchRelease : 1 / G.reengage;
+    const launch = this.lever > 0.02 ? 0 : this.launch;
+    // Limit torque slew during take-up and avoid snapping shut as RPM dips.
+    const soft = (0.55 + 0.45 * smooth(0, 0.35, this.engage)) / 0.35;
+    const up = lever === 0 && this.lever > 0.02 ? G.clutchRelease : lerp(1 / G.reengage, soft, launch);
     this.lever = lever > 0 ? lever : Math.max(0, this.lever - G.clutchRelease * dt);
-    this.engage = clamp(target, this.engage - dt * 40, this.engage + dt * up);
+    this.engage = clamp(target, this.engage - dt * lerp(40, 6, launch), this.engage + dt * up);
     return this.engage;
   }
 

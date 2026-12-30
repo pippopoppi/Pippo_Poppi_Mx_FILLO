@@ -6,7 +6,7 @@ Motocross physics in the browser. The bike and the rider are separate masses: on
 
 ## Play
 
-Tap **Ride the circuit** for a 1056 m lap with a timer and a saved best lap, or **Training area** for jumps, drops and open space.
+Choose **Ridge Valley MX** (1777 m outdoor), **Pippo Poppi Circuit** (1056 m original) or **Training area**. Both circuits save separate personal bests and sector times.
 
 ### Touch (hold the phone sideways)
 
@@ -92,3 +92,18 @@ Open Settings → Suspension from the menu or while paused. Changes apply when r
 Each end has independent spring rate (both polynomial coefficients), preload offset in N, compression, fast compression and rebound damping. Rear values refer to the wheel. Fast compression scales the slope above 1.6 m/s in addition to the compression setting. Bump stops, travel, tyre model, assists and crash criteria are unchanged.
 
 Run `node tests/setupTests.js` for repeated jumps on the second Training ramp. The rider stands with 25% throttle from x=68 m and z=15 m. Speeds are initial speeds, not takeoff speeds. Pitch is measured in degrees from horizontal on the first grounded step. The drift trials add lateral velocity to both rider and chassis after 0.4 s in flight. They do not model every possible landing angle.
+
+## V2 · Riding and tracks
+
+Upload the extracted files to the publishing directory on GitHub Pages with index.html at the root. No build required. Run npm test locally with Node to check the physics and both tracks.
+
+Ridge Valley starts with a long straight. The following speeds in km/h at the lip are starting points for practice. They come from scripted runs in Simulation with the rider standing, using the stock setup. Body position, throttle and the line through the approach all matter.
+
+| Jump | Suggested lip speed | Distance from lip to first contact in test |
+|---|---:|---:|
+| Skyline | 70 | 22 m |
+| Drop | 71 | 22.7 m |
+| Ridge double | 59 | 18.2 m |
+| Valley flight | 81 | 29.2 m |
+
+Run node tests/flights.js to repeat the sweep. Output columns are jump, lip speed (km/h), approximate horizontal distance along the track (m), peak rider preparation and crash reason. Run node tests/launch.js for step throttle tests. It prints throttle fraction, largest change in sampled clutch torque over one 120 Hz step in the first half second (Nm), speeds at 0.1, 0.2, 0.5, 1 and 2 s (km/h), and crash flag.

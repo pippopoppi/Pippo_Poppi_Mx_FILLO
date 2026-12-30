@@ -36,10 +36,11 @@ for(const v of [13,16,19,22]){
   console.log(v,stock.pitch,tuned.pitch);
 }
 for (const setup of Object.keys(profiles)) {
-  for (const drift of [1.5,3,-3,5]) {
+  for (const drift of [1.5,2,-2,3,-3,5]) {
     const r=jump(setup,16,drift);
     console.log(setup,drift,r.pitch,r.crash || 'OK');
     assert(r.pitch !== null);
+    if (setup==='Stock' && Math.abs(drift)<=2) assert(!r.crash);
   }
 }
 

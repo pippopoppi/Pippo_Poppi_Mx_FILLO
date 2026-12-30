@@ -154,7 +154,7 @@ export class Motorcycle {
       if (this.front.contact && !this.rear.contact) bf *= 1 - A.abs * smooth(0.10, 0.45, -(this.pitch - this.groundPitch()));
     }
     this.brakeF = bf * B.brakeF; this.brakeR = br * B.brakeR;
-    if (this.rider.attached) this.rider.updateCommand(clamp(inp.riderX, -1, 1), clamp(inp.riderZ, -1, 1), dt);
+    if (this.rider.attached) this.rider.updateCommand(clamp(inp.riderX, -1, 1), clamp(inp.riderZ, -1, 1), dt, this.airTime > 0.09 && this.pos[1] - this.terrain.height(this.pos[0], this.pos[2]) < 2.8 ? this.airTime : 0, this.grounded);
     const wheelRpm = Math.max(this.rear.contact ? Math.max(this.rear.vx, 0) / B.rear.radius : this.rear.spin, 0) * RPM;
     this.gearbox.logic(this.rpm, wheelRpm, this.crashed ? 0 : clamp(inp.throttle, 0, 1), this.rear.contact && this.airTime === 0, inp.clutch, dt);
     this.airTime = this.grounded ? 0 : this.airTime + dt;

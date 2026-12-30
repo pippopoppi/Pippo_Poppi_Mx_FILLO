@@ -13,7 +13,7 @@ export class Rider {
   constructor() {
     this.pos = V(); this.vel = V(); this.force = V(); this.rel = V(); this.relVel = V();
     this.cmd = V(); this.cmdVel = V();           // smoothed posture target, chassis-local
-    this.stand = 0; this.standing = false; this.attached = true; this.overload = 0;
+    this.stand = 0; this.standing = false; this.ready = 0; this.catchTime = 0; this.attached = true; this.overload = 0;
   }
   target(lx, lz, out) {                          // commanded posture for stick input -1..1
     const s = this.standing ? 1 : 0, a = C.seated, b = C.standing;
@@ -27,11 +27,17 @@ export class Rider {
     copy(this.rel, this.cmd); this.relVel.fill(0);
     mulMV(tmp, chassis.R, this.cmd);
     for (let i = 0; i < 3; i++) this.pos[i] = chassis.pos[i] + tmp[i];
-    this.attached = true; this.overload = 0; this.stand = this.standing ? 1 : 0;
+    this.ready = 0; this.catchTime = 0; this.attached = true; this.overload = 0; this.stand = this.standing ? 1 : 0;
   }
   /** Move the posture target like a body would: limited acceleration and speed (per outer step). */
-  updateCommand(lx, lz, dt) {
+  updateCommand(lx, lz, dt, air = 0, grounded = true) {
+    // Pre-extend gently in flight. Hold compliance through the first compression.
+    if (grounded && air > 0.12) this.catchTime = 0.14;
+    this.catchTime = Math.max(0, this.catchTime - dt);
+    const want = this.catchTime > 0 ? this.ready : clamp((air - 0.09) / 0.19, 0, 1);
+    this.ready += clamp(want - this.ready, -3.4 * dt, 6 * dt);
     this.target(lx, lz, tmp);
+    tmp[1] += this.ready * (0.028 - 0.015 * this.stand);
     for (let i = 0; i < 3; i++) {
       const e = tmp[i] - this.cmd[i];
       const vWant = clamp(e * 14, -1, 1) * Math.min(C.maxSpeed, Math.sqrt(2 * C.maxAccel * 0.8 * Math.abs(e)));
@@ -54,11 +60,12 @@ export class Rider {
     const s = this.stand;
     let over = 0;
     for (let i = 0; i < 3; i++) {
+      const yieldFactor = this.ready * (i === 1 ? 0.17 : i === 2 ? 0.12 : 0);
       const k = C.kSeated[i] + (C.kStanding[i] - C.kSeated[i]) * s;
       const c = C.cSeated[i] + (C.cStanding[i] - C.cSeated[i]) * s;
       const e = rel[i] - this.cmd[i];
-      let F = clamp(-k * e - c * (this.relVel[i] - this.cmdVel[i]), -C.maxForce[i], C.maxForce[i]);
-      const lo = i === 1 ? -(C.stopDown * (0.35 + 0.65 * s)) : i === 0 ? -C.stopX : -C.stopZ;
+      let F = clamp(-k * (1 - yieldFactor) * e - c * (1 + yieldFactor) * (this.relVel[i] - this.cmdVel[i]), -C.maxForce[i], C.maxForce[i]);
+      const lo = i === 1 ? -(C.stopDown * (0.35 + 0.65 * s) + this.ready * (0.028 - 0.015 * s)) : i === 0 ? -C.stopX : -C.stopZ;
       const hi = i === 1 ? C.stopUp : i === 0 ? C.stopX : C.stopZ;
       const b = e < lo ? e - lo : e > hi ? e - hi : 0;
       if (b !== 0) {                             // tank, seat, bars: stiff but dissipative

@@ -16,7 +16,12 @@ export class Autopilot {
       const cap = carry ? Math.sqrt(carry * 9.81 / Math.sin(2 * s)) * 1.02 : { whoops: 8.5, rollers: 7.5, single: 10, bumps: 25 }[f.type];
       for (let u = -2; u < (carry ? f.up : f.len); u += ds) { const i = (Math.round((f.s0 + u) / ds) + N) % N; v[i] = Math.min(v[i], cap); }
     }
-    for (let p = 0; p < 2; p++) for (let i = N - 1; i >= 0; i--) { const n = v[(i + 1) % N]; v[i] = Math.min(v[i], Math.sqrt(n * n + 2 * 5.2 * pace * ds)); }
+    // Keep the demo rider settled on the downhill approach to the return bends.
+    if (track.def.demoReturn) {
+      const a = this.near(track.def.demoReturn), end = track.start;
+      for (let i = a; i !== end; i = (i + 1) % N) v[i] = Math.min(v[i], 12);
+    }
+    for (let p = 0; p < 2; p++) for (let i = N - 1; i >= 0; i--) { const n = v[(i + 1) % N]; v[i] = Math.min(v[i], Math.sqrt(n * n + 2 * (track.def.demoBrake ?? 5.2) * pace * ds)); }
     this.v = v;
   }
   near(p) { let b = 0, d = 1e9; const L = this.L; for (let i = 0; i < L.n; i++) { const q = (L.x[i] - p[0]) ** 2 + (L.z[i] - p[1]) ** 2; if (q < d) { d = q; b = i; } } return b; }

@@ -90,3 +90,9 @@ A crash is declared when the rider hits the ground, the bike lies on its side or
 - The ground is rigid: no ruts, and sand is only a friction and drag setting.
 - Scenery has no collision.
 - Tests compare with closed-form or rigid-body results, not with measurements from a real motorcycle.
+
+## V2 updates
+
+Automatic first-gear launch uses a reduced bite RPM and progressive engagement rate. The effect fades between 55 and 190 rolling wheel rpm. Manual clutch and shifts retain the original rate. The engine curve is unchanged.
+
+After 90 ms of flight close to the track, the rider prepares for touchdown with a small extension, reduced vertical and lateral stiffness and increased damping. This response holds through initial compression and fades back to the requested posture. In Beginner and Simulation with balance assistance, the rider also guides the bars toward the direction of travel by up to 0.104 rad. Steering input progressively overrides that guidance. No additional chassis torque or change to crash thresholds is used.

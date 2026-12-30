@@ -3,7 +3,7 @@ import { THREE } from './graphics/geo.js';
 import { ASSISTS, CRASH, PHYS } from './config.js';
 import { PhysicsWorld } from './physics/physicsWorld.js';
 import { buildCircuit, buildTraining } from './track/trackGenerator.js';
-import { CIRCUIT, TRAINING } from './track/trackDefinition.js';
+import { CIRCUIT, TRAINING, OUTDOOR } from './track/trackDefinition.js';
 import { Environment, SUN } from './graphics/environment.js';
 import { MotorcycleModel } from './graphics/motorcycleModel.js';
 import { RiderModel } from './graphics/riderModel.js';
@@ -33,19 +33,19 @@ export class Game {
     this.blob = this.makeBlob(); this.scene.add(this.blob); const sh = this.env.sun.shadow; sh.camera.left = sh.camera.bottom = -3.4; sh.camera.right = sh.camera.top = 3.4; sh.camera.near = 5; sh.camera.far = 60; sh.bias = -0.0006; sh.normalBias = 0.015;
     this.input = new Input(this.settings); this.ui = new UI(this.settings, (k) => this.apply(k)); this.bindings();
     this.fps = 60; this.res = 1; this.slowT = 0; this.fastT = 0; this.shadowDist = 0;
-    this.select('circuit'); for (const k of ['quality', 'camera', 'volume', 'marks']) this.apply(k);
+    this.select('outdoor'); for (const k of ['quality', 'camera', 'volume', 'marks']) this.apply(k);
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); this.resize();
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'play') this.pause(); this.audio.suspend(); } else { this.lastT = 0; if (this.audio.ctx) this.audio.resume(); } });
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.state === 'play') this.pause(); }); canvas.addEventListener('webglcontextrestored', () => this.select(this.track.kind, true));
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.state === 'play') this.pause(); }); canvas.addEventListener('webglcontextrestored', () => this.select(this.trackId, true));
     this.ui.screen('menu'); this.lastT = 0; this.frame = this.frame.bind(this); requestAnimationFrame(this.frame);
   }
   makeBlob() { const g = new THREE.PlaneGeometry(2.3, 0.85).rotateX(-Math.PI / 2); const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(0,0,0,.62)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, fog: false })); }
 
   bindings() {
     const on = (id, f) => $(id).addEventListener('click', f), I = this.input;
-    on('btnRide', () => this.start('circuit')); on('btnTraining', () => this.start('training')); on('btnSettings', () => this.openSettings('menu')); on('btnResume', () => this.resume()); on('btnRestart', () => { this.toStart(); this.resume(); }); on('btnSettings2', () => this.openSettings('pause')); on('btnMenu', () => this.menu()); on('btnBack', () => this.closeSettings());
+    on('btnOutdoor', () => this.start('outdoor')); on('btnRide', () => this.start('circuit')); on('btnTraining', () => this.start('training')); on('btnSettings', () => this.openSettings('menu')); on('btnResume', () => this.resume()); on('btnRestart', () => { this.toStart(); this.resume(); }); on('btnSettings2', () => this.openSettings('pause')); on('btnMenu', () => this.menu()); on('btnBack', () => this.closeSettings());
     on('btnMute', () => { this.settings.muted = !this.settings.muted; saveSettings(this.settings); this.apply('muted'); this.ui.refresh(); });
-    on('btnReset2', () => { const { best, bestSplits } = this.settings; Object.assign(this.settings, loadDefaults(), { best, bestSplits }); saveSettings(this.settings); this.ui.refresh(); this.ui.layout(); for (const k of ['setup', 'assist', 'quality', 'camera', 'volume', 'marks']) this.apply(k); });
+    on('btnReset2', () => { const { best, bestSplits, outdoor } = this.settings; Object.assign(this.settings, loadDefaults(), { best, bestSplits, outdoor }); saveSettings(this.settings); this.ui.refresh(); this.ui.layout(); for (const k of ['setup', 'assist', 'quality', 'camera', 'volume', 'marks']) this.apply(k); });
     document.addEventListener('pointerdown', (e) => { if (this.state === 'play' && this.world.bike.crashed && this.world.t.crash > 0.6 && !e.target.closest('#top')) this.respawn(); });
     I.bind('stand', () => { if (this.state === 'play') this.world.bike.rider.standing = !this.world.bike.rider.standing; }); I.bind('reset', () => { if (this.state === 'play') this.respawn(); });
     I.bind('camera', () => { if (this.state !== 'play') return; this.rig.next(); this.settings.camera = this.rig.mode; saveSettings(this.settings); this.ui.refresh(); this.ui.delta(CAMERAS[this.rig.mode], null); });
@@ -68,13 +68,17 @@ export class Game {
 
   // ------------------------------------------------------------------ tracks and riding
   select(kind, force) {
-    if (this.track?.kind === kind && !force) return; this.track = this.tracks[kind] ||= kind === 'circuit' ? buildCircuit(CIRCUIT) : buildTraining(TRAINING);
+    if (this.trackId === kind && !force) return;
+    this.trackId = kind;
+    this.track = this.tracks[kind] ||= kind === 'training' ? buildTraining(TRAINING) : buildCircuit(kind === 'outdoor' ? OUTDOOR : CIRCUIT);
+    this.records = kind === 'outdoor' ? (this.settings.outdoor ||= { best:null, bestSplits:null }) : this.settings;
+    this.lastLap = null;
     this.world = new PhysicsWorld(this.track.terrain); this.world.onStep = (w, dt) => this.step(w, dt); this.apply('assist'); this.apply('setup'); this.env.load(this.track, this.settings.quality); this.pilot = null; this.toStart();
   }
   toStart() { const t = this.track; if (t.kind === 'circuit') { const L = t.line, i = t.start; this.place(L.x[i], L.z[i], t.heading(i)); } else this.place(...t.start); this.resetLap(); this.lastS = 0; }
   place(x, z, h) { const st = this.world.bike.rider.standing; this.world.spawn(x, z, h); this.world.bike.rider.standing = st; this.rig.snap = true; this.particles.clear(); this.ui.message(''); this.safe = [x, z, h]; this.hist = []; this.histT = 0; this.offT = 0; }
   respawn() { const t = this.track; if (t.kind === 'circuit') { const i = t.safeBefore(this.lastS); this.place(t.line.x[i], t.line.z[i], t.heading(i)); this.lastS = i * t.line.ds; } else { const p = this.hist[0] || this.safe; this.place(...p); } }
-  start(kind) { this.audio.unlock(); this.fullscreen(); this.loading(kind !== this.track.kind, () => { this.select(kind); this.toStart(); this.resume(); }); }
+  start(kind) { this.audio.unlock(); this.fullscreen(); this.loading(kind !== this.trackId, () => { this.select(kind); this.toStart(); this.resume(); }); }
   loading(show, f) { if (!show) return f(); $('loading').hidden = false; setTimeout(() => { f(); $('loading').hidden = true; }, 40); }
   fullscreen() { const e = document.documentElement; if (matchMedia('(pointer: coarse)').matches && e.requestFullscreen && !document.fullscreenElement) e.requestFullscreen().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); }
   resume() { this.audio.unlock(); this.state = 'play'; this.input.release(); this.input.enabled = true; this.ui.screen('play'); this.lastT = 0; this.world.acc = 0; }
@@ -100,11 +104,11 @@ export class Game {
     } else if ((this.histT += dt) > 0.5) { this.histT = 0; if (!b.crashed && b.front.contact && b.rear.contact && Math.abs(b.lean) < 0.3 && t.terrain.edge[t.terrain.index(b.pos[0], b.pos[2])] < 0 && b.front.n[1] > 0.995) { this.hist.push([b.pos[0], b.pos[2], b.heading]); if (this.hist.length > 5) this.hist.shift(); } }
   }
   line() {
-    const s = this.settings, L = this.lapTime;
-    if (L !== null && this.next === SPLITS && !this.cut) { const best = s.best, rec = best === null || L < best; if (rec) { s.best = L; s.bestSplits = [...this.splits]; saveSettings(s); } this.ui.delta(`${fmt(L)}${best === null ? '' : `  ${L < best ? '−' : '+'}${Math.abs(L - best).toFixed(2)}`}`, rec); this.audio.beep(rec ? 1320 : 880); this.lastLap = L; } else this.audio.beep(660);
+    const s = this.records, L = this.lapTime;
+    if (L !== null && this.next === SPLITS && !this.cut) { const best = s.best, rec = best === null || L < best; if (rec) { s.best = L; s.bestSplits = [...this.splits]; saveSettings(this.settings); } this.ui.delta(`${fmt(L)}${best === null ? '' : `  ${L < best ? '−' : '+'}${Math.abs(L - best).toFixed(2)}`}`, rec); this.audio.beep(rec ? 1320 : 880); this.lastLap = L; } else this.audio.beep(660);
     this.lapTime = 0; this.next = 1; this.splits = []; this.cut = false;
   }
-  split(g) { this.splits[g] = this.lapTime; this.next = g + 1; const b = this.settings.bestSplits?.[g]; if (b) { const d = this.lapTime - b; this.ui.delta(`${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`, d < 0); } }
+  split(g) { this.splits[g] = this.lapTime; this.next = g + 1; const b = this.records.bestSplits?.[g]; if (b) { const d = this.lapTime - b; this.ui.delta(`${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`, d < 0); } }
 
   events() {
     const w = this.world, b = w.bike, A = this.audio;

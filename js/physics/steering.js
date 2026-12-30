@@ -68,6 +68,11 @@ export class SteeringController {
         this.assist = clamp(-1500 * e - 330 * b.leanRate, -lim, lim) * load;
       }
     }
+    // Relax the bars toward the travel direction during the landing. Stick overrides it.
+    if (b.rider.ready > 0 && !b.crashed && v > 5 && A.balanceFast > 0) {
+      const side = b.vel[0] * Math.sin(b.heading) + b.vel[2] * Math.cos(b.heading);
+      want += b.rider.ready * (1 - Math.abs(steer)) * clamp(Math.atan2(side, v), -0.13, 0.13) * 0.8;
+    }
     const max = BIKE.steerLimit * 0.95;
     this.target = clamp(want, -max, max);
     this.torque = clamp(S.armStiffness * (this.target - b.steer) - S.armDamping * b.steerRate, -S.armTorque, S.armTorque);

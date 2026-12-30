@@ -4,7 +4,7 @@ const KEY = 'pippo-poppi-mx';
 export const DEFAULTS = {
   ...defaults,
   assist: 'simulation', balance: 1, wheelie: 1, quality: 1, shadows: true, marks: true, camera: 0, fov: 62, camHeight: 1, stabilise: 0.55,
-  volume: 0.8, muted: false, stickSize: 37, steerSens: 1, bodySens: 1, deadZone: 0.06, steerExpo: 0.25, throttleExpo: 0.15, floating: false, leftHanded: false, stickReturn: true, layout: 'simple', opacity: 0.5, autoQuality: true, best: null, bestSplits: null,
+  volume: 0.8, muted: false, stickSize: 37, steerSens: 1, bodySens: 1, deadZone: 0.06, steerExpo: 0.25, throttleExpo: 0.15, floating: false, leftHanded: false, stickReturn: true, layout: 'simple', opacity: 0.5, autoQuality: true, best: null, bestSplits: null, outdoor: null,
 };
 export function loadSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { /* private mode */ } const out = { ...DEFAULTS }; for (const k in DEFAULTS) if (k in s && (DEFAULTS[k] === null || typeof s[k] === typeof DEFAULTS[k])) out[k] = s[k]; if (!Object.hasOwn(profiles,out.setup) && out.setup !== 'Custom') out.setup='Stock'; return out; }
 export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (_) { /* private mode */ } }
@@ -112,7 +112,7 @@ export class UI {
     const r = Math.min(1, b.rpm / 14000); this.el.rpmBar.style.transform = `scaleX(${r.toFixed(3)})`; const red = b.rpm > 12600; if (red !== this.red) { this.red = red; this.el.rpmBar.classList.toggle('red', red); }
     const rr = b.rider; this.el.dot.style.transform = `translate(${((rr.attached ? rr.rel[2] : 0) / 0.25 * 15).toFixed(1)}px,${(-(rr.attached ? rr.rel[0] + 0.12 : 0) / 0.30 * 15).toFixed(1)}px) scale(${(1 + 0.45 * rr.stand).toFixed(2)})`;
     this.text('standLbl', rr.standing ? 'SIT' : 'STAND');
-    if (game.track.kind === 'circuit') { this.text('lap', game.lapTime === null ? 'Cross the line to start' : fmt(game.lapTime)); this.text('best', this.s.best ? 'Best ' + fmt(this.s.best) : ''); } else { this.text('lap', 'Training area'); this.text('best', ''); }
+    if (game.track.kind === 'circuit') { this.text('lap', game.lapTime === null ? 'Cross the line to start' : fmt(game.lapTime)); this.text('best', game.records.best ? 'Best ' + fmt(game.records.best) : ''); } else { this.text('lap', 'Training area'); this.text('best', ''); }
   }
   delta(txt, good) { const e = this.el.delta; e.textContent = txt; e.className = good === null ? '' : good ? 'good' : 'bad'; e.hidden = false; clearTimeout(this.dt); this.dt = setTimeout(() => { e.hidden = true; }, 2600); }
   message(t, sub = '') { const m = this.el.msg; m.hidden = !t; if (t) { m.firstElementChild.textContent = t; m.lastElementChild.textContent = sub; } }
